@@ -154,6 +154,7 @@ export default function App() {
         src={embedUrl}
         className="video"
         title="video"
+        allow="autoplay; fullscreen"
         allowFullScreen
       />
 
