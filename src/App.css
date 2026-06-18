@@ -47,20 +47,27 @@ body,
 
 .navigationButtons {
   position: absolute;
-  bottom: 90px;
+
+  bottom: 10px;
+
   left: 50%;
   transform: translateX(-50%);
+
   display: flex;
   gap: 15px;
-  z-index: 100;
+
+  z-index: 200;
 }
 
 .navigationButtons button {
-  width: 60px;
-  height: 60px;
-  font-size: 24px;
+  width: 45px;
+  height: 45px;
+
+  font-size: 18px;
+
   border: none;
-  border-radius: 15px;
+  border-radius: 10px;
+
   cursor: pointer;
 }
 
