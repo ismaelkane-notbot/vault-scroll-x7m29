@@ -12,22 +12,42 @@ body,
   width: 100vw;
   height: 100vh;
   position: relative;
+  overflow: hidden;
+  background: black;
 }
 
 .video {
   width: 100%;
   height: 100%;
-  border: none;
+  object-fit: contain;
+  background: black;
+}
+
+/* Mode PC */
+@media (min-width: 900px) {
+  .video {
+    width: 450px;
+    height: 100vh;
+
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+
+    object-fit: contain;
+  }
 }
 
 .counter {
   position: absolute;
   top: 15px;
   right: 15px;
+
   color: white;
-  background: rgba(0,0,0,.7);
+  background: rgba(0, 0, 0, 0.7);
+
   padding: 8px 12px;
   border-radius: 10px;
+
   z-index: 100;
 }
 
@@ -35,22 +55,29 @@ body,
   position: absolute;
   right: 20px;
   top: 45%;
+
   transform: translateY(-50%);
+
   z-index: 100;
+
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
 .iconBlock {
   color: white;
   font-size: 42px;
   cursor: pointer;
+  user-select: none;
 }
 
 .navigationButtons {
   position: absolute;
 
   bottom: 10px;
-
   left: 50%;
+
   transform: translateX(-50%);
 
   display: flex;
@@ -69,52 +96,71 @@ body,
   border-radius: 10px;
 
   cursor: pointer;
+
+  background: rgba(255,255,255,.9);
 }
 
 .bottomNav {
   position: absolute;
+
   bottom: 0;
+
   width: 100%;
   height: 70px;
+
   background: rgba(0,0,0,.9);
+
   display: flex;
   justify-content: space-around;
   align-items: center;
+
   color: white;
   font-size: 30px;
+
   z-index: 100;
 }
 
 .favoritesPage {
   width: 100vw;
   height: 100vh;
+
   background: black;
   color: white;
+
   padding: 20px;
   box-sizing: border-box;
 }
 
 .favoritesGrid {
   display: grid;
+
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+
   gap: 15px;
+
   margin-top: 20px;
 }
 
 .favoriteCard {
   background: #1f1f1f;
+
   padding: 20px;
+
   border-radius: 12px;
+
   text-align: center;
+
   cursor: pointer;
 }
 
 .loading {
   width: 100vw;
   height: 100vh;
+
   display: flex;
   justify-content: center;
   align-items: center;
+
   background: black;
   color: white;
 }
@@ -128,11 +174,17 @@ body,
 
 .randomButton button {
   padding: 10px 15px;
+
   border: none;
   border-radius: 10px;
+
   font-size: 16px;
+
   cursor: pointer;
+
+  background: white;
 }
+
 .bigHeart {
   position: absolute;
 
@@ -144,6 +196,8 @@ body,
   font-size: 120px;
 
   z-index: 1000;
+
+  pointer-events: none;
 
   animation: popHeart 0.8s ease;
 }
@@ -161,4 +215,17 @@ body,
     transform: translate(-50%, -50%) scale(1);
     opacity: 0;
   }
+}
+.loadingVideo {
+  position: absolute;
+  inset: 0;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  color: white;
+  background: black;
+
+  z-index: 999;
 }

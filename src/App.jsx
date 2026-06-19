@@ -16,6 +16,10 @@ export default function App() {
   const [randomMode, setRandomMode] = useState(false);
 
   const [showHeart, setShowHeart] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const [loading, setLoading] = useState(true);
+
+  const videoRef = useRef(null);
 
   const touchStartY = useRef(0);
   const lastTap = useRef(0);
@@ -68,7 +72,8 @@ export default function App() {
   };
 
   const handleTouchEnd = (e) => {
-    const delta = touchStartY.current - e.changedTouches[0].clientY;
+    const delta =
+      touchStartY.current - e.changedTouches[0].clientY;
 
     if (Math.abs(delta) > 50) {
       if (delta > 0) nextVideo();
@@ -94,6 +99,20 @@ export default function App() {
   };
 
   const currentVideo = videos[index];
+
+  const nextIndex = randomMode
+    ? Math.floor(Math.random() * videos.length)
+    : (index + 1) % videos.length;
+
+  const nextVideoUrl = videos[nextIndex];
+
+  useEffect(() => {
+    if (!nextVideoUrl) return;
+
+    const preload = document.createElement("video");
+    preload.src = nextVideoUrl;
+    preload.preload = "auto";
+  }, [nextVideoUrl]);
 
   const isLiked = likes.includes(index);
 
@@ -137,11 +156,6 @@ export default function App() {
     );
   }
 
-  const embedUrl = currentVideo.replace(
-    "https://mega.nz/file/",
-    "https://mega.nz/embed/"
-  );
-
   return (
     <div
       className="container"
@@ -149,13 +163,28 @@ export default function App() {
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      <iframe
-        key={embedUrl}
-        src={embedUrl}
+      {loading && (
+        <div className="loadingVideo">
+          Chargement...
+        </div>
+      )}
+
+      <video
+        key={currentVideo}
+        ref={videoRef}
+        src={currentVideo}
         className="video"
-        title="video"
-        allow="autoplay; fullscreen"
-        allowFullScreen
+        autoPlay
+        muted={muted}
+        loop
+        playsInline
+        controls={false}
+        preload="auto"
+        onLoadStart={() => setLoading(true)}
+        onCanPlay={() => {
+          setLoading(false);
+          videoRef.current?.play().catch(() => {});
+        }}
       />
 
       {showHeart && (
@@ -175,8 +204,18 @@ export default function App() {
       </div>
 
       <div className="rightBar">
-        <div className="iconBlock" onClick={toggleLike}>
+        <div
+          className="iconBlock"
+          onClick={toggleLike}
+        >
           {isLiked ? <FaHeart /> : <FaRegHeart />}
+        </div>
+
+        <div
+          className="iconBlock"
+          onClick={() => setMuted(!muted)}
+        >
+          {muted ? "🔇" : "🔊"}
         </div>
       </div>
 
@@ -187,7 +226,9 @@ export default function App() {
 
       <div className="bottomNav">
         <FaHome />
-        <FaBookmark onClick={() => setPage("favorites")} />
+        <FaBookmark
+          onClick={() => setPage("favorites")}
+        />
       </div>
     </div>
   );
