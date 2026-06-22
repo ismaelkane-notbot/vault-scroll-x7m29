@@ -1,83 +1,204 @@
-import { useEffect, useState, useRef } from "react";
-import {
-  FaHeart,
-  FaRegHeart,
-  FaBookmark,
-  FaHome,
-} from "react-icons/fa";
+﻿import { useEffect, useMemo, useRef, useState } from "react";
+import { FaHeart, FaRegHeart, FaBookmark, FaHome } from "react-icons/fa";
 
 import "./App.css";
+
+const LIKES_KEY = "likes";
+const COLLECTIONS_KEY = "collections";
 
 export default function App() {
   const [videos, setVideos] = useState([]);
   const [index, setIndex] = useState(0);
-
   const [page, setPage] = useState("home");
   const [randomMode, setRandomMode] = useState(false);
-
   const [showHeart, setShowHeart] = useState(false);
   const [muted, setMuted] = useState(true);
   const [loading, setLoading] = useState(true);
+  const [progress, setProgress] = useState(0);
+  const [speeding, setSpeeding] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [likes, setLikes] = useState(() => {
+    if (typeof window === "undefined") return [];
+    const saved = window.localStorage.getItem(LIKES_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [collections, setCollections] = useState(() => {
+  if (typeof window === "undefined") {
+    return {
+      Likes: [],
+    };
+  }
+
+  const saved =
+    window.localStorage.getItem(
+      COLLECTIONS_KEY
+    );
+
+  return saved
+    ? JSON.parse(saved)
+    : {
+        Likes: [],
+      };
+});
+
+const [showCollectionMenu, setShowCollectionMenu] =
+  useState(false);
+
+const [activeCollection, setActiveCollection] =
+  useState(null);
 
   const videoRef = useRef(null);
 
   const touchStartY = useRef(0);
   const lastTap = useRef(0);
 
-  const [likes, setLikes] = useState(() => {
-    const saved = localStorage.getItem("likes");
-    return saved ? JSON.parse(saved) : [];
-  });
+  const holdTimeout = useRef(null);
 
   useEffect(() => {
     fetch("/links.txt")
-      .then((r) => r.text())
+      .then((response) => response.text())
       .then((text) => {
         const urls = text
-          .split("\n")
-          .map((x) => x.trim())
+          .split(/\r?\n/)
+          .map((line) => line.trim())
           .filter(Boolean);
 
         setVideos(urls);
+        setLoading(true);
+      })
+      .catch(() => {
+        setVideos([]);
+        setLoading(false);
       });
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("likes", JSON.stringify(likes));
+    if (typeof window === "undefined") return;
+    window.localStorage.setItem(LIKES_KEY, JSON.stringify(likes));
   }, [likes]);
+  useEffect(() => {
+  window.localStorage.setItem(
+    COLLECTIONS_KEY,
+    JSON.stringify(collections)
+  );
+}, [collections]);
 
-  const nextVideo = () => {
-    if (randomMode) {
-      setIndex(Math.floor(Math.random() * videos.length));
+  const currentVideo = videos[index];
+  const isLiked = likes.includes(index);
+
+  const nextIndex = useMemo(() => {
+    if (!videos.length) return 0;
+    return randomMode
+      ? Math.floor(Math.random() * videos.length)
+      : (index + 1) % videos.length;
+  }, [index, randomMode, videos.length]);
+
+  const nextVideoUrl = videos[nextIndex];
+
+  useEffect(() => {
+    if (!nextVideoUrl) return;
+    const preloadVideo = document.createElement("video");
+    preloadVideo.src = nextVideoUrl;
+    preloadVideo.preload = "metadata";
+    preloadVideo.muted = true;
+    preloadVideo.load();
+  }, [nextVideoUrl]);
+
+  const changeVideo = (forward) => {
+    if (!videos.length) return;
+    setLoading(true);
+    setIndex((current) => {
+      if (randomMode) {
+        return Math.floor(Math.random() * videos.length);
+      }
+      if (forward) {
+        return (current + 1) % videos.length;
+      }
+      return current === 0 ? videos.length - 1 : current - 1;
+    });
+    setProgress(0);
+  };
+
+  const nextVideo = () => changeVideo(true);
+  const previousVideo = () => changeVideo(false);
+  const createCollection = () => {
+  const name = prompt(
+    "Nom de la collection"
+  );
+
+  if (!name) return;
+
+  if (collections[name]) {
+    alert(
+      "Cette collection existe déjà"
+    );
+    return;
+  }
+
+  setCollections({
+    ...collections,
+    [name]: [],
+  });
+};
+
+  const toggleLike = () => {
+    setLikes((currentLikes) =>
+      currentLikes.includes(index)
+        ? currentLikes.filter((value) => value !== index)
+        : [...currentLikes, index]
+    );
+  };
+
+  const togglePause = () => {
+    if (!videoRef.current) return;
+
+    if (videoRef.current.paused) {
+      videoRef.current.play().catch(() => {});
+      setPaused(false);
     } else {
-      setIndex((i) => (i + 1) % videos.length);
+      videoRef.current.pause();
+      setPaused(true);
     }
   };
 
-  const previousVideo = () => {
-    if (randomMode) {
-      setIndex(Math.floor(Math.random() * videos.length));
+  const handleWheel = (event) => {
+    if (event.deltaY > 0) {
+      nextVideo();
     } else {
-      setIndex((i) => (i === 0 ? videos.length - 1 : i - 1));
+      previousVideo();
     }
   };
 
-  const handleWheel = (e) => {
-    if (e.deltaY > 0) nextVideo();
-    else previousVideo();
+  const handleTouchStart = (event) => {
+    touchStartY.current = event.touches?.[0]?.clientY ?? 0;
+
+    holdTimeout.current = window.setTimeout(() => {
+      if (videoRef.current) {
+        videoRef.current.playbackRate = 2;
+      }
+      setSpeeding(true);
+    }, 500);
   };
 
-  const handleTouchStart = (e) => {
-    touchStartY.current = e.touches[0].clientY;
-  };
+  const handleTouchEnd = (event) => {
+    clearTimeout(holdTimeout.current);
 
-  const handleTouchEnd = (e) => {
-    const delta =
-      touchStartY.current - e.changedTouches[0].clientY;
+    if (videoRef.current) {
+      videoRef.current.playbackRate = 1;
+    }
+
+    setSpeeding(false);
+
+    const currentY = event.changedTouches?.[0]?.clientY ?? 0;
+    const delta = touchStartY.current - currentY;
 
     if (Math.abs(delta) > 50) {
-      if (delta > 0) nextVideo();
-      else previousVideo();
+      if (delta > 0) {
+        nextVideo();
+      } else {
+        previousVideo();
+      }
+
       return;
     }
 
@@ -85,43 +206,42 @@ export default function App() {
 
     if (now - lastTap.current < 300) {
       if (!likes.includes(index)) {
-        setLikes([...likes, index]);
+        setLikes((currentLikes) => [...currentLikes, index]);
       }
 
       setShowHeart(true);
 
-      setTimeout(() => {
+      window.setTimeout(() => {
         setShowHeart(false);
       }, 800);
+
+      lastTap.current = 0;
+
+      return;
     }
 
     lastTap.current = now;
+
+    window.setTimeout(() => {
+      if (lastTap.current === now) {
+        togglePause();
+      }
+    }, 300);
   };
 
-  const currentVideo = videos[index];
+  const updateProgress = () => {
+    if (!videoRef.current || !videoRef.current.duration) return;
+    const percent =
+      (videoRef.current.currentTime / videoRef.current.duration) * 100;
+    setProgress(Number.isFinite(percent) ? percent : 0);
+  };
 
-  const nextIndex = randomMode
-    ? Math.floor(Math.random() * videos.length)
-    : (index + 1) % videos.length;
-
-  const nextVideoUrl = videos[nextIndex];
-
-  useEffect(() => {
-    if (!nextVideoUrl) return;
-
-    const preload = document.createElement("video");
-    preload.src = nextVideoUrl;
-    preload.preload = "auto";
-  }, [nextVideoUrl]);
-
-  const isLiked = likes.includes(index);
-
-  const toggleLike = () => {
-    if (isLiked) {
-      setLikes(likes.filter((x) => x !== index));
-    } else {
-      setLikes([...likes, index]);
-    }
+  const seekVideo = (event) => {
+    if (!videoRef.current || !videoRef.current.duration) return;
+    const value = Number(event.target.value);
+    if (Number.isNaN(value)) return;
+    videoRef.current.currentTime = (value / 100) * videoRef.current.duration;
+    setProgress(value);
   };
 
   if (!videos.length) {
@@ -129,33 +249,43 @@ export default function App() {
   }
 
   if (page === "favorites") {
-    return (
-      <div className="favoritesPage">
-        <h1>❤️ Likes ({likes.length})</h1>
+  return (
+    <div className="favoritesPage">
+      <div className="favoritesHeader">
+        <button
+          className="navButton"
+          onClick={() => setPage("home")}
+        >
+          <FaHome />
+        </button>
 
-        <div className="favoritesGrid">
-          {likes.map((videoIndex) => (
-            <div
-              key={videoIndex}
-              className="favoriteCard"
-              onClick={() => {
-                setIndex(videoIndex);
-                setPage("home");
-              }}
-            >
-              Vidéo #{videoIndex + 1}
-            </div>
-          ))}
-        </div>
-
-        <div className="bottomNav">
-          <FaHome onClick={() => setPage("home")} />
-          <FaBookmark />
-        </div>
+        <h1>Collections</h1>
       </div>
-    );
-  }
 
+      <div className="favoritesGrid">
+        <button
+          className="favoriteCard"
+          onClick={createCollection}
+        >
+          ➕ Ajouter une collection
+        </button>
+
+        {Object.keys(collections).map((name) => (
+          <button
+            key={name}
+            className="favoriteCard"
+          >
+            {name}
+            <br />
+            (
+            {collections[name]?.length || 0}
+            )
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
   return (
     <div
       className="container"
@@ -163,11 +293,7 @@ export default function App() {
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      {loading && (
-        <div className="loadingVideo">
-          Chargement...
-        </div>
-      )}
+      {loading && <div className="loadingVideo">Chargement...</div>}
 
       <video
         key={currentVideo}
@@ -178,8 +304,9 @@ export default function App() {
         muted={muted}
         loop
         playsInline
-        controls={false}
-        preload="auto"
+        preload="metadata"
+        onClick={togglePause}
+        onTimeUpdate={updateProgress}
         onLoadStart={() => setLoading(true)}
         onCanPlay={() => {
           setLoading(false);
@@ -187,48 +314,112 @@ export default function App() {
         }}
       />
 
-      {showHeart && (
-        <div className="bigHeart">
-          ❤️
-        </div>
-      )}
+      <div className="progressContainer">
+        <input
+          type="range"
+          min="0"
+          max="100"
+          value={progress}
+          onChange={seekVideo}
+          className="progressBar"
+          aria-label="Barre de progression"
+        />
+      </div>
 
+      {showHeart && <div className="bigHeart">❤️</div>}
+{showHeart && (
+  <div className="bigHeart">
+    ❤️
+  </div>
+)}
+{speeding && (
+  <div className="speedIndicator">
+    ⚡ x2
+  </div>
+)}
+{paused && (
+  <div className="videoPaused">
+    ⏸
+  </div>
+)}
+{showCollectionMenu && (
+  <div className="collectionMenu">
+    <button
+      className="collectionItem"
+      onClick={createCollection}
+    >
+      ➕ Ajouter une collection
+    </button>
+
+    <hr />
+
+    {Object.keys(collections).map(
+      (name) => (
+        <button
+          key={name}
+          className="collectionItem"
+          onClick={() => {
+            setCollections({
+              ...collections,
+              [name]: [
+                ...new Set([
+                  ...collections[name],
+                  index,
+                ]),
+              ],
+            });
+
+            setShowCollectionMenu(
+              false
+            );
+          }}
+        >
+          {name}
+        </button>
+      )
+    )}
+  </div>
+)}
       <div className="counter">
         {index + 1}/{videos.length}
       </div>
 
       <div className="randomButton">
-        <button onClick={() => setRandomMode(!randomMode)}>
+        <button onClick={() => setRandomMode((prev) => !prev)}>
           {randomMode ? "🎲 ON" : "🎲 OFF"}
         </button>
       </div>
 
       <div className="rightBar">
-        <div
-          className="iconBlock"
-          onClick={toggleLike}
-        >
+        <button className="iconBlock" onClick={toggleLike} aria-label="Like">
           {isLiked ? <FaHeart /> : <FaRegHeart />}
-        </div>
-
-        <div
+        </button>
+        <button
           className="iconBlock"
-          onClick={() => setMuted(!muted)}
+          onClick={() => setMuted((prev) => !prev)}
+          aria-label={muted ? "Activer le son" : "Couper le son"}
         >
           {muted ? "🔇" : "🔊"}
-        </div>
-      </div>
-
-      <div className="navigationButtons">
-        <button onClick={previousVideo}>◀</button>
-        <button onClick={nextVideo}>▶</button>
+        </button>
+        <button
+  className="iconBlock"
+  onClick={() =>
+    setShowCollectionMenu(
+      !showCollectionMenu
+    )
+  }
+>
+    <FaBookmark />
+</button>
       </div>
 
       <div className="bottomNav">
-        <FaHome />
-        <FaBookmark
-          onClick={() => setPage("favorites")}
-        />
+        <button className="navButton" onClick={() => setPage("home")} aria-label="Page d'accueil">
+          <FaHome />
+        </button>
+        <button className="navButton" onClick={() => setPage("favorites")} aria-label="Favoris">
+          <FaBookmark />
+        </button>
       </div>
     </div>
   );
